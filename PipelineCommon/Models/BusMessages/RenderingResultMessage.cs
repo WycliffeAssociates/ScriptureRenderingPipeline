@@ -23,6 +23,8 @@ public class RenderingResultMessage
 	
 	public Dictionary<string,string> Titles { get; set; } = new Dictionary<string, string>();
 
+	public string License { get; set; }
+
 	public RenderingResultMessage(WACSMessage source)
 	{
 		User = source.User;
