@@ -41,6 +41,9 @@
         <InternalsVisibleTo Include="SRPTests" />
     </ItemGroup>
     <ItemGroup>
+        <InternalsVisibleTo Include="SRPTests" />
+    </ItemGroup>
+    <ItemGroup>
       <ProjectReference Include="..\PipelineCommon\PipelineCommon.csproj" />
     </ItemGroup>
 </Project>
