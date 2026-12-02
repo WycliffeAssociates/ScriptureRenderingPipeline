@@ -38,6 +38,7 @@
     </ItemGroup>
     <ItemGroup>
         <Using Include="System.Threading.ExecutionContext" Alias="ExecutionContext" />
+        <InternalsVisibleTo Include="SRPTests" />
     </ItemGroup>
     <ItemGroup>
       <ProjectReference Include="..\PipelineCommon\PipelineCommon.csproj" />

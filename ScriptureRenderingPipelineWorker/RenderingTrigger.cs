@@ -250,9 +250,10 @@ public class RenderingTrigger
 	    return value.Length <= maxLength ? value : value[..maxLength];
 	}
 
-    private static RenderingResultMessage CreateSuccessfulResultMessage(WACSMessage message, DateTime timeStarted,
+    internal static RenderingResultMessage CreateSuccessfulResultMessage(WACSMessage message, DateTime timeStarted,
 	    RendererInput rendererInput, RepoType resourceType, FileTrackingLogger fileTracker)
     {
+	    var rights = rendererInput.ResourceContainer?.dublin_core?.rights;
 	    return new RenderingResultMessage(message)
 	    {
 		    Successful = true,
@@ -273,7 +274,8 @@ public class RenderingTrigger
 		    },
 		    RenderedFiles = fileTracker?.Files,
 				FileBasePath = fileTracker?.BaseUrl,
-		    Titles = fileTracker?.Titles
+		    Titles = fileTracker?.Titles,
+		    License = string.IsNullOrWhiteSpace(rights) ? null : rights.Trim()
 	    };
     }
 
