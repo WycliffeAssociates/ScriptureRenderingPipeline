@@ -20,6 +20,7 @@ var host = new HostBuilder()
             clientBuilder.AddTableServiceClient(context.Configuration.GetValue<string>("WebhookStorageConnectionString")).WithName("WebhookTableClient");
         });
         services.AddSingleton<IWebhookService, AzureStorageWebhookStorage>();
+        services.AddSingleton<GiteaClientFactory>();
     })
     .Build();
 
