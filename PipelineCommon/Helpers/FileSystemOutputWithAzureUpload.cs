@@ -12,13 +12,14 @@ public class FileSystemOutputWithAzureUpload : IOutputInterface
 {
     private string FileSystemBasePath { get; set; }
     private string OutputPath { get; set; }
-    private ILogger Log;
-    private BlobContainerClient _containerClient;
-    public FileSystemOutputWithAzureUpload(string basePath, string outputPath, ILogger logger, BlobContainerClient containerClient, bool uploadWhenCreated = false)
+    private readonly ILogger _logger;
+    private readonly BlobContainerClient _containerClient;
+    public FileSystemOutputWithAzureUpload(string basePath, string outputPath, ILogger logger, BlobContainerClient containerClient)
     {
         FileSystemBasePath = basePath;
         OutputPath = outputPath;
-        Log = logger;
+        _logger = logger;
+        _containerClient = containerClient;
     }
     public void WriteAllText(string path, string content)
     {
@@ -78,7 +79,7 @@ public class FileSystemOutputWithAzureUpload : IOutputInterface
         {
             var fileRelativePath = Path.GetRelativePath(FileSystemBasePath, file);
             var extension = Path.GetExtension(file);
-            Log.LogDebug("Uploading {Path}", fileRelativePath);
+            _logger.LogDebug("Uploading {Path}", fileRelativePath);
             var tmp = _containerClient.GetBlobClient(Path.Join(OutputPath, fileRelativePath).Replace("\\", "/"));
             var contentType = Utils.ExtensionsToMimeTypesMapping.GetValueOrDefault(extension, "application/octet-stream");
             uploadTasks.Add(Task.Run(async ()=>
