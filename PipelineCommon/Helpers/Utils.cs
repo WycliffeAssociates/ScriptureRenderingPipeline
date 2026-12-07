@@ -5,11 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text.Json;
@@ -35,13 +33,6 @@ namespace PipelineCommon.Helpers
             DefaultRequestHeaders = { UserAgent = { new ProductInfoHeaderValue("ScriptureRenderingPipeline", "1.0.0"  ) } }
         };
 
-        
-        public static async Task<Repository> GetGiteaRepoInformation(string htmlUrl, string user, string repo)
-        {
-            var url = new Uri(htmlUrl);
-            return await httpClient.GetFromJsonAsync<Repository>($"{url.Scheme}://{url.Host}/api/v1/repos/{user}/{repo}");
-        }
-        
         /// <summary>
         /// Determines whether a repository is too large to download and process.
         /// Gitea reports repository size in kibibytes (see the webhook payload's repository.size),
@@ -53,65 +44,6 @@ namespace PipelineCommon.Helpers
         public static bool IsRepoTooLarge(int repoSizeInKB, int maxRepoSizeInMB)
         {
             return maxRepoSizeInMB > 0 && repoSizeInKB > maxRepoSizeInMB * 1024;
-        }
-
-        /// <summary>
-        /// Generates a download link for a given repository.
-        /// </summary>
-        /// <param name="htmlUrl">The HTML URL of the repository.</param>
-        /// <param name="user">The username of the repository owner.</param>
-        /// <param name="repo">The name of the repository.</param>
-        /// <returns>A string representing the download link for the repository.</returns>
-        public static string GenerateDownloadLink(string htmlUrl, string user, string repo, string branch)
-        {
-            var downloadUri = new Uri(htmlUrl);
-            return $"{downloadUri.Scheme}://{downloadUri.Host}/api/v1/repos/{user}/{repo}/archive/{branch}.zip";
-        }
-        
-        public static async Task DownloadRepo(string url, string repoDir, ILogger log)
-        {
-            string repoZipFile = Path.Join(CreateTempFolder(), url.Substring(url.LastIndexOf("/")));
-
-            if (File.Exists(repoZipFile))
-            {
-                File.Delete(repoZipFile);
-            }
-
-            using (var client = new HttpClient())
-            {
-                log.LogInformation("Downloading {Url} to {RepoZipFile}", url, repoZipFile);
-                var stream = await client.GetStreamAsync(url);
-                var fileStream = File.OpenWrite(repoZipFile);
-                await stream.CopyToAsync(fileStream);
-                fileStream.Close();
-            }
-
-            log.LogInformation("Unzipping {RepoZipFile} to {RepoDir}", repoZipFile, repoDir);
-            ZipFile.ExtractToDirectory(repoZipFile, repoDir);
-        }
-
-        public static async Task<string> GetRepoFilesAsync(string commitUrl, ILogger log)
-        {
-            string tempDir = CreateTempFolder();
-            await DownloadRepo(commitUrl, tempDir, log);
-            string repoDir = Path.Join(tempDir, Guid.NewGuid().ToString());
-            if (!Directory.Exists(repoDir))
-            {
-                repoDir = tempDir;
-            }
-            // Need to grab the first dir out of the zip
-            return Directory.EnumerateDirectories(repoDir).First();
-        }
-
-        /// <summary>
-        /// Create a temporary folder that has a unique name
-        /// </summary>
-        /// <returns>A unique folder under the temporary directory</returns>
-        public static string CreateTempFolder()
-        {
-            var path = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString());
-            Directory.CreateDirectory(path);
-            return path;
         }
 
         /// <summary>
