@@ -297,7 +297,7 @@ time per instance, set in `ScriptureRenderingPipelineWorker/host.json` (currentl
 render holds a whole repository archive and its rendered output in memory, so raise this with
 care. The worker uses Service Bus extension 5.x, which reads the setting directly under
 `extensions.serviceBus`; the older `messageHandlerOptions` wrapper is silently ignored and
-leaves the default of 16 × CPU cores in place. It can be overridden per environment with the
+leaves the default of 16 in place. It can be overridden per environment with the
 `AzureFunctionsJobHost__extensions__serviceBus__maxConcurrentCalls` app setting.
 
 ##### BTTWriterCatalog
