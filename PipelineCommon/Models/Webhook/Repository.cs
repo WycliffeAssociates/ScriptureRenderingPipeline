@@ -17,7 +17,7 @@ namespace PipelineCommon.Models.Webhook
         public string Description { get; set; }
        [JsonPropertyName("empty")]
         public bool Empty { get; set; }
-       [JsonPropertyName("_private")]
+       [JsonPropertyName("private")]
         public bool Private { get; set; }
        [JsonPropertyName("fork")]
         public bool Fork { get; set; }

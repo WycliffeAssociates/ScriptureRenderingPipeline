@@ -94,7 +94,8 @@ namespace ScriptureRenderingPipeline
 				Action = webhookEvent.action,
 				DefaultBranch = webhookEvent.repository.default_branch,
 				Topics = webhookEvent.repository.Topics,
-				RepoSizeInKB = webhookEvent.repository.Size
+				RepoSizeInKB = webhookEvent.repository.Size,
+				IsPrivate = webhookEvent.repository.Private
 			};
 			if (webhookEvent.commits != null && webhookEvent.commits.Length > 0)
 			{

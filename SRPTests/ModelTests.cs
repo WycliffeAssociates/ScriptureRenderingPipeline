@@ -1,5 +1,7 @@
+using System.Text.Json;
 using NUnit.Framework;
 using PipelineCommon.Models.BusMessages;
+using PipelineCommon.Models.Webhook;
 
 namespace SRPTests;
 
@@ -55,5 +57,14 @@ public class ModelTests
         Assert.AreEqual(user, analysisResult.User);
         Assert.AreEqual(repo, analysisResult.Repo);
         Assert.AreEqual(repoId, analysisResult.RepoId);
+    }
+
+    [TestCase("{\"private\": true}", true)]
+    [TestCase("{\"private\": false}", false)]
+    [TestCase("{}", false)]
+    public void TestRepositoryPrivateDeserializesFromGiteaPayload(string json, bool expected)
+    {
+        var repository = JsonSerializer.Deserialize<Repository>(json);
+        Assert.AreEqual(expected, repository.Private);
     }
 }

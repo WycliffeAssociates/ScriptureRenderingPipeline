@@ -37,6 +37,14 @@ Each message type contains specific payload data serialized as JSON:
 - Action: Action that triggered the webhook
 - DefaultBranch: Default branch of the repository
 - LatestCommit: Information about the latest commit
+- RepoSizeInKB: Repository size in kibibytes, as reported by Gitea
+- IsPrivate: Whether the repository is private, as reported by Gitea
+
+#### Private repositories
+Rendering, repository analysis, and verse counting skip private repositories. They publish their usual result message with
+success set to false and the message "Repository is private, skipping", so nothing from a private repo is rendered,
+counted, or analyzed. The catalog also ignores pushes and creates for private repositories; deletes still go through so
+entries get cleaned up. The flag comes from the `repository.private` field of the Gitea webhook payload.
 
 #### RenderingResultMessage (RepoRendered topic)
 - Successful: Whether rendering was successful
@@ -303,7 +311,7 @@ time per instance, set in `ScriptureRenderingPipelineWorker/host.json` (currentl
 render holds a whole repository archive and its rendered output in memory, so raise this with
 care. The worker uses Service Bus extension 5.x, which reads the setting directly under
 `extensions.serviceBus`; the older `messageHandlerOptions` wrapper is silently ignored and
-leaves the default of 16 in place. It can be overridden per environment with the
+leaves the default of 16 in place. It can be overridden per environment with the
 `AzureFunctionsJobHost__extensions__serviceBus__maxConcurrentCalls` app setting.
 
 ##### BTTWriterCatalog

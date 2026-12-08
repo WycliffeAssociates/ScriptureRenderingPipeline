@@ -16,4 +16,9 @@ public class WACSMessage
     /// Repository size in kibibytes, as reported by Gitea in the webhook payload.
     /// </summary>
     public int RepoSizeInKB { get; set; }
+    /// <summary>
+    /// Whether the repository is private, as reported by Gitea in the webhook payload.
+    /// Private repos are skipped by rendering, verse counting, and repo analysis.
+    /// </summary>
+    public bool IsPrivate { get; set; }
 }
