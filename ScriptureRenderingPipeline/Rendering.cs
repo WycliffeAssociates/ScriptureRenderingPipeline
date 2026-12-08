@@ -71,7 +71,8 @@ namespace ScriptureRenderingPipeline
 
                 var giteaClient = _giteaClientFactory.CreateClient(repoUrl.Host);
                 var repository = await giteaClient.GetRepository(repoUrl.User, repoUrl.Repo);
-                if (repository is not { Empty: false })
+                // We fetch with the service account, so don't hand private repos to anonymous callers
+                if (repository is not { Empty: false, Private: false })
                 {
                     return await GenerateErrorAndLogAsync(req, $"Repository {repoUrl.User}/{repoUrl.Repo} doesn't exist or is empty", log, 404);
                 }
