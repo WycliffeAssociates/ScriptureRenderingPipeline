@@ -76,6 +76,14 @@ namespace ScriptureRenderingPipeline
                     return await GenerateErrorAndLogAsync(req, $"Repository {repoUrl.User}/{repoUrl.Repo} doesn't exist or is empty", log, 404);
                 }
 
+                // We fetch with an authenticated client, so refuse private repos ourselves. Answer the same as a missing
+                // repo so this anonymous endpoint doesn't reveal which private repos exist.
+                if (repository.Private)
+                {
+                    log.LogWarning("Skipping {User}/{Repo} on {Host}: repository is private", repoUrl.User, repoUrl.Repo, repoUrl.Host);
+                    return await GenerateErrorAndLogAsync(req, $"Repository {repoUrl.User}/{repoUrl.Repo} doesn't exist or is empty", log, 404);
+                }
+
                 using var repoFiles = await giteaClient.GetZipArchive(repoUrl.User, repoUrl.Repo, repository.default_branch);
                 var repoDir = repoFiles?.GetFolders().FirstOrDefault();
                 if (repoDir == null)

@@ -42,9 +42,10 @@ namespace ScriptureRenderingPipeline
             try
             {
                 var giteaClient = _giteaClientFactory.CreateClient(repoUrl.Host);
-                // An empty repo has no default branch to download so it doesn't count as existing
+                // An empty repo has no default branch to download so it doesn't count as existing,
+                // and RenderDoc refuses private repos so they don't count either
                 var repository = await giteaClient.GetRepository(repoUrl.User, repoUrl.Repo);
-                return await CreateResultAsync(req, repository is { Empty: false });
+                return await CreateResultAsync(req, repository is { Empty: false, Private: false });
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
             {

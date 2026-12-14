@@ -46,6 +46,10 @@ success set to false and the message "Repository is private, skipping", so nothi
 counted, or analyzed. The catalog also ignores pushes and creates for private repositories; deletes still go through so
 entries get cleaned up. The flag comes from the `repository.private` field of the Gitea webhook payload.
 
+The on-demand `RenderDoc` endpoint also refuses private repositories, checking the `private` field of the Gitea repository
+API. It answers with the same 404 as a missing or empty repository so the anonymous endpoint doesn't reveal which private
+repos exist, and `CheckRepoExists` returns `false` for them.
+
 #### RenderingResultMessage (RepoRendered topic)
 - Successful: Whether rendering was successful
 - Message: Success/error message
