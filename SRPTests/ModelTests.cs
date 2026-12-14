@@ -67,4 +67,20 @@ public class ModelTests
         var repository = JsonSerializer.Deserialize<Repository>(json);
         Assert.AreEqual(expected, repository.Private);
     }
+
+    [TestCase(false, "push", null, true)]
+    [TestCase(false, "repository", "created", true)]
+    [TestCase(false, "repository", "deleted", true)]
+    [TestCase(true, "push", null, false)]
+    [TestCase(true, "repository", "created", false)]
+    [TestCase(true, "repository", "deleted", true)]
+    public void TestWebhookOnlyForwardsDeletesForPrivateRepos(bool isPrivate, string eventType, string action, bool expected)
+    {
+        var webhookEvent = new WebhookEvent
+        {
+            action = action,
+            repository = new Repository { Private = isPrivate }
+        };
+        Assert.AreEqual(expected, ScriptureRenderingPipeline.Webhook.ShouldForward(eventType, webhookEvent));
+    }
 }

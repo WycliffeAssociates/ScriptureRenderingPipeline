@@ -84,16 +84,6 @@ public class RenderingTrigger
 
         _log.LogInformation("Rendering {Username}/{Repo}", message.User, message.Repo);
 
-	    if (message.IsPrivate)
-	    {
-		    _log.LogWarning("Skipping {Username}/{Repo}: repository is private", message.User, message.Repo);
-		    return new RenderingResultMessage(message)
-		    {
-			    Successful = false,
-			    Message = "Repository is private, skipping",
-		    };
-	    }
-
 	    if (Utils.IsRepoTooLarge(message.RepoSizeInKB, _maxRepoSizeInMB))
 	    {
 		    _log.LogWarning("Skipping {Username}/{Repo}: repository size {Size}KB exceeds the limit of {Limit}MB",

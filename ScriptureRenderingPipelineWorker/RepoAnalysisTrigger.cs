@@ -52,14 +52,6 @@ public class RepoAnalysisTrigger
 
 		var result = new RepoAnalysisResult(message);
 
-		if (message.IsPrivate)
-		{
-			log.LogWarning("Skipping {Username}/{Repo}: repository is private", message.User, message.Repo);
-			result.Success = false;
-			result.Message = "Repository is private, skipping";
-			return result;
-		}
-
 		if (Utils.IsRepoTooLarge(message.RepoSizeInKB, maxRepoSizeInMB))
 		{
 			log.LogWarning("Skipping {Username}/{Repo}: repository size {Size}KB exceeds the limit of {Limit}MB",

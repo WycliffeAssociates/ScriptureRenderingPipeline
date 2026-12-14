@@ -38,13 +38,17 @@ Each message type contains specific payload data serialized as JSON:
 - DefaultBranch: Default branch of the repository
 - LatestCommit: Information about the latest commit
 - RepoSizeInKB: Repository size in kibibytes, as reported by Gitea
-- IsPrivate: Whether the repository is private, as reported by Gitea
 
 #### Private repositories
-Rendering, repository analysis, and verse counting skip private repositories. They publish their usual result message with
-success set to false and the message "Repository is private, skipping", so nothing from a private repo is rendered,
-counted, or analyzed. The catalog also ignores pushes and creates for private repositories; deletes still go through so
-entries get cleaned up. The flag comes from the `repository.private` field of the Gitea webhook payload.
+The `Webhook` function doesn't put events for private repositories on the `WACSEvent` topic, so no subscriber
+(including the `WebhookDispatcher` that forwards to registered external webhooks) ever sees them. It answers Gitea with
+200 OK and "Private repository, skipping" so the hook isn't marked as failing. Repository deletes (`repository`:`deleted`)
+are the one exception: they still go through so anything recorded while the repo was public, such as verse counts, gets
+cleaned up. Because the filtering happens here, the workers (rendering, repository analysis, verse counting) don't check
+for private repositories themselves. The flag comes from the `repository.private` field of the Gitea webhook payload.
+
+The catalog has its own Gitea webhook, so it does its own check: it ignores pushes and creates for private repositories,
+and deletes still go through so entries get cleaned up.
 
 The on-demand `RenderDoc` endpoint also refuses private repositories, checking the `private` field of the Gitea repository
 API. It answers with the same 404 as a missing or empty repository so the anonymous endpoint doesn't reveal which private

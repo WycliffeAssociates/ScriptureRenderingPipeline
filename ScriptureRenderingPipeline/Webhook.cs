@@ -82,6 +82,14 @@ namespace ScriptureRenderingPipeline
 				}
 			}
 
+			if (!ShouldForward(eventType, webhookEvent))
+			{
+				_log.LogInformation("Skipping {Event}:{Action} for private repository {RepoName}", eventType, webhookEvent.action, webhookEvent.repository.FullName);
+				var skippedResponse = req.CreateResponse(HttpStatusCode.OK);
+				await skippedResponse.WriteStringAsync("Private repository, skipping");
+				return skippedResponse;
+			}
+
 			_log.LogInformation("Handling {Event}:{Action} for {RepoName}", eventType, webhookEvent.action, webhookEvent.repository.FullName);
 
 			var message = new WACSMessage()
@@ -94,8 +102,7 @@ namespace ScriptureRenderingPipeline
 				Action = webhookEvent.action,
 				DefaultBranch = webhookEvent.repository.default_branch,
 				Topics = webhookEvent.repository.Topics,
-				RepoSizeInKB = webhookEvent.repository.Size,
-				IsPrivate = webhookEvent.repository.Private
+				RepoSizeInKB = webhookEvent.repository.Size
 			};
 			if (webhookEvent.commits != null && webhookEvent.commits.Length > 0)
 			{
@@ -143,6 +150,20 @@ namespace ScriptureRenderingPipeline
 			return response;
 		}
 
+
+		/// <summary>
+		/// Whether an event should be put on the WACSEvent topic. Events for private repos are dropped so nothing
+		/// downstream sees them, except repository deletes so anything recorded while the repo was public gets cleaned up.
+		/// </summary>
+		public static bool ShouldForward(string eventType, WebhookEvent webhookEvent)
+		{
+			if (!webhookEvent.repository.Private)
+			{
+				return true;
+			}
+
+			return eventType == "repository" && webhookEvent.action == "deleted";
+		}
 
 		private static ServiceBusMessage CreateMessage(WACSMessage input)
 		{
