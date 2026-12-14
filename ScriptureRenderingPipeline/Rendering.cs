@@ -24,6 +24,13 @@ namespace ScriptureRenderingPipeline
 {
     public class Rendering
     {
+        private readonly GiteaClientFactory _giteaClientFactory;
+
+        public Rendering(GiteaClientFactory giteaClientFactory)
+        {
+            _giteaClientFactory = giteaClientFactory;
+        }
+
         [Function("RenderDoc")]
         public async Task<HttpResponseData> RenderDocAsync(
             [HttpTrigger(AuthorizationLevel.Anonymous, "get", "post", Route = "api/RenderDoc")] HttpRequestData req,
@@ -43,11 +50,15 @@ namespace ScriptureRenderingPipeline
                     fileType = filetypeValue.ToString();
                 }
 
-                string url = BuildDownloadUrl(query);
-
-                if (url == null)
+                if (!query.TryGetValue("url", out var urlValue))
                 {
                     return await GenerateErrorAndLogAsync(req, "URL is blank", log);
+                }
+
+                var repoUrl = GiteaRepoUrl.Parse(urlValue.ToString());
+                if (repoUrl == null)
+                {
+                    return await GenerateErrorAndLogAsync(req, $"{urlValue} isn't a repository url", log, 400);
                 }
 
                 string fileName = null;
@@ -56,33 +67,44 @@ namespace ScriptureRenderingPipeline
                     fileName = filenameValue.ToString();
                 }
 
-                log.LogInformation("Rendering {Url}", url);
+                log.LogInformation("Rendering {User}/{Repo} on {Host}", repoUrl.User, repoUrl.Repo, repoUrl.Host);
 
-                string repoDir = await Utils.GetRepoFilesAsync(url, log);
+                var giteaClient = _giteaClientFactory.CreateClient(repoUrl.Host);
+                var repository = await giteaClient.GetRepository(repoUrl.User, repoUrl.Repo);
+                if (repository is not { Empty: false })
+                {
+                    return await GenerateErrorAndLogAsync(req, $"Repository {repoUrl.User}/{repoUrl.Repo} doesn't exist or is empty", log, 404);
+                }
+
+                using var repoFiles = await giteaClient.GetZipArchive(repoUrl.User, repoUrl.Repo, repository.default_branch);
+                var repoDir = repoFiles?.GetFolders().FirstOrDefault();
+                if (repoDir == null)
+                {
+                    return await GenerateErrorAndLogAsync(req, $"Unable to download {repoUrl.User}/{repoUrl.Repo}", log, 404);
+                }
+
+                var usfmFiles = repoFiles.GetFiles(repoDir).Where(f => validExtensions.Contains(Path.GetExtension(f))).ToList();
 
                 USFMParser parser = new USFMParser(new List<string> { "s5", "fqa*", "fq*" });
                 USFMDocument document = new USFMDocument();
                 bool isBTTWriter = false;
 
-                if (File.Exists(Path.Combine(repoDir, "manifest.json")))
+                if (repoFiles.FileExists(repoFiles.Join(repoDir, "manifest.json")))
                 {
                     isBTTWriter = true;
-                    document = BTTWriterLoader.CreateUSFMDocumentFromContainer(new FileSystemResourceContainer(repoDir), false);
+                    document = BTTWriterLoader.CreateUSFMDocumentFromContainer(new ZipFileSystemBTTWriterLoader(repoFiles, repoDir), false);
                 }
                 else
                 {
-                    foreach (var file in Directory.GetFiles(repoDir, "*.*", SearchOption.AllDirectories))
+                    foreach (var file in usfmFiles)
                     {
-                        if (validExtensions.Contains(Path.GetExtension(file)))
+                        try
                         {
-                            try
-                            {
-                                document.Insert(parser.ParseFromString(File.ReadAllText(file)));
-                            }
-                            catch (Exception ex)
-                            {
-                                throw new Exception($"Error parsing {file}", ex);
-                            }
+                            document.Insert(parser.ParseFromString(await repoFiles.ReadAllTextAsync(file)));
+                        }
+                        catch (Exception ex)
+                        {
+                            throw new Exception($"Error parsing {file}", ex);
                         }
                     }
                 }
@@ -97,60 +119,42 @@ namespace ScriptureRenderingPipeline
                     DocxConfig config = CreateDocxConfig(query);
                     DocxRenderer renderer = new DocxRenderer(config);
                     var output = renderer.Render(document);
-                    string outputFilePath = Path.Join(repoDir, "output.docx");
-                    using (var stream = new FileStream(outputFilePath, FileMode.Create))
-                    {
-                        output.Write(stream);
-                    }
-                    using (var outputStream = File.OpenRead(outputFilePath))
-                    {
-                        var response = req.CreateResponse(HttpStatusCode.OK);
-                        response.Headers.Add("Content-Type", "application/octet-stream");
-                        response.Headers.Add("Content-Disposition", $"attachment; filename=\"{fileName ?? "output.docx"}\"");
-                        using (var ms = new MemoryStream())
-                        {
-                            await outputStream.CopyToAsync(ms);
-                            await response.WriteBytesAsync(ms.ToArray());
-                        }
-                        return response;
-                    }
+                    using var ms = new MemoryStream();
+                    output.Write(ms);
+                    var response = req.CreateResponse(HttpStatusCode.OK);
+                    response.Headers.Add("Content-Type", "application/octet-stream");
+                    response.Headers.Add("Content-Disposition", $"attachment; filename=\"{fileName ?? "output.docx"}\"");
+                    // ToArray still works if the writer closed the stream
+                    await response.WriteBytesAsync(ms.ToArray());
+                    return response;
                 }
                 
                 if (fileType == "usfm")
                 {
-                    string tempFolder = Utils.CreateTempFolder();
-                    string tempZipPath = Path.Join(repoDir, "output.zip");
-                    if (isBTTWriter)
+                    using var ms = new MemoryStream();
+                    using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
                     {
-                        USFMRenderer renderer = new USFMRenderer();
-                        var output = renderer.Render(document);
-                        var idMarkers = document.GetChildMarkers<IDMarker>();
-                        string usfmFileName = idMarkers.Count == 0 ? "document.usfm" : idMarkers[0].TextIdentifier + ".usfm";
-                        File.WriteAllText(Path.Join(tempFolder, usfmFileName), output);
-                    }
-                    else
-                    {
-                        foreach (var file in Directory.GetFiles(repoDir, "*.*", SearchOption.AllDirectories))
+                        if (isBTTWriter)
                         {
-                            if (validExtensions.Contains(Path.GetExtension(file)))
+                            USFMRenderer renderer = new USFMRenderer();
+                            var output = renderer.Render(document);
+                            var idMarkers = document.GetChildMarkers<IDMarker>();
+                            string usfmFileName = idMarkers.Count == 0 ? "document.usfm" : idMarkers[0].TextIdentifier + ".usfm";
+                            await WriteZipEntryAsync(zip, usfmFileName, output);
+                        }
+                        else
+                        {
+                            foreach (var file in usfmFiles)
                             {
-                                File.Copy(file, Path.Join(tempFolder, Path.GetFileName(file)));
+                                await WriteZipEntryAsync(zip, Path.GetFileName(file), await repoFiles.ReadAllTextAsync(file));
                             }
                         }
                     }
-                    ZipFile.CreateFromDirectory(tempFolder, tempZipPath);
-                    using (var outputStream = File.OpenRead(tempZipPath))
-                    {
-                        var response = req.CreateResponse(HttpStatusCode.OK);
-                        response.Headers.Add("Content-Type", "application/octet-stream");
-                        response.Headers.Add("Content-Disposition", $"attachment; filename=\"{fileName ?? "output.zip"}\"");
-                        using (var ms = new MemoryStream())
-                        {
-                            await outputStream.CopyToAsync(ms);
-                            await response.WriteBytesAsync(ms.ToArray());
-                        }
-                        return response;
-                    }
+                    var response = req.CreateResponse(HttpStatusCode.OK);
+                    response.Headers.Add("Content-Type", "application/octet-stream");
+                    response.Headers.Add("Content-Disposition", $"attachment; filename=\"{fileName ?? "output.zip"}\"");
+                    await response.WriteBytesAsync(ms.ToArray());
+                    return response;
                 }
 
                 if (fileType == "pdf")
@@ -231,6 +235,12 @@ namespace ScriptureRenderingPipeline
             return new LatexRenderer(config);
         }
 
+        private static async Task WriteZipEntryAsync(ZipArchive zip, string name, string content)
+        {
+            await using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            await writer.WriteAsync(content);
+        }
+
         private static async Task<HttpResponseData> GenerateErrorAndLogAsync(HttpRequestData req, string message, ILogger log, int errorCode = 500)
         {
             log.LogWarning(message);
@@ -250,27 +260,6 @@ namespace ScriptureRenderingPipeline
             $"<dif>Details: {message}</div>" +
             "</body>" +
             "</html>";
-        }
-
-        [Function("CheckRepoExists")]
-        public async Task<HttpResponseData> CheckRepoAsync(
-            [HttpTrigger(AuthorizationLevel.Anonymous, "get", "post", Route = "api/CheckRepoExists")] HttpRequestData req,
-            FunctionContext context)
-        {
-            var log = context.GetLogger("CheckRepoExists");
-            var query = QueryHelpers.ParseQuery(req.Url.Query);
-            if (!query.TryGetValue("url", out var _))
-            {
-                log.LogError("CheckRepoExists called without url");
-                var errorResponse = req.CreateResponse(HttpStatusCode.OK);
-                await errorResponse.WriteAsJsonAsync(false);
-                return errorResponse;
-            }
-            var url = BuildDownloadUrl(query);
-            var result = await Utils.httpClient.GetAsync(url);
-            var response = req.CreateResponse(HttpStatusCode.OK);
-            await response.WriteAsJsonAsync(result.IsSuccessStatusCode);
-            return response;
         }
 
         private static DocxConfig CreateDocxConfig(Dictionary<string, StringValues> query)
@@ -375,28 +364,6 @@ namespace ScriptureRenderingPipeline
             }
 
             return config;
-        }
-
-        /// <summary>
-        /// Builds a download URL from query
-        /// </summary>
-        /// <param name="query">Incoming query from http request</param>
-        /// <returns>The download url</returns>
-        private static string BuildDownloadUrl(Dictionary<string, StringValues> query)
-        {
-            if(!query.TryGetValue("url", out var urlValue))
-            {
-                return null;
-            }
-            string url = urlValue.ToString().TrimEnd('/');
-            if (url.EndsWith(".git"))
-            {
-                url = url.Substring(0, url.Length - 4);
-            }
-
-            url += "/archive/master.zip";
-
-            return url;
         }
 
         /// <summary>

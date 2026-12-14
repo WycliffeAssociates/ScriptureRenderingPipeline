@@ -124,6 +124,9 @@ After it completes it will insert a record into a cosmos db table which will in 
 
 ### ScriptureRenderingPipeline
 This is where the main webhook resides. It used to be where everything happened but a worker process could run the Azure functions worker out of memory so now it is separate.
+It also hosts the older on-demand HTTP triggers, which are still in use: `RenderDoc` (renders a repository's USFM to docx, usfm, latex or pdf)
+and `CheckRepoExists`. Both take a `url` query parameter like `https://content.example.org/user/repo` and fetch the repository
+through the same authenticated, host-keyed Gitea client as the worker, using the repository's default branch.
 
 ### ScriptureRenderingPipelineWorker
 This is where the main chunk of the work happens, it listens for bus messages and then renders it and then pushes everything to Azure storage.
@@ -235,6 +238,9 @@ The following configuration values are used across multiple components:
 | `ScripturePipelineStorageOutputContainer` | Container name for output | Yes |
 | `ScripturePipelineStorageTemplateContainer` | Container name for templates | Yes |
 | `WebhookStorageConnectionString` | Azure Table Storage connection string for registered outgoing webhooks | Yes |
+| `Gitea:<host>:BaseUrl` / `User` / `Password` | Gitea credentials for each host `RenderDoc` and `CheckRepoExists` are asked about, in the same shape as the worker's (see below) | Yes |
+| `PDFConversionEndpoint` | LaTeX-to-PDF converter `RenderDoc` posts to for `filetype=pdf` | For pdf output |
+| `FontLookupLocation` | URL of the character-to-font mapping `RenderDoc` uses for `filetype=pdf` and `latex` | For pdf/latex output |
 
 ##### ScriptureRenderingPipelineWorker
 

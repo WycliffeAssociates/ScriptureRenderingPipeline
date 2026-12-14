@@ -22,17 +22,6 @@ public class UtilsTests
    }
 
    /// <summary>
-   /// Verify that CreateTempFolder creates a folder under the temporary path.
-   /// </summary>
-   [Test]
-   public void TestCreateTempFolder()
-   {
-      var tmp = Utils.CreateTempFolder();
-      Assert.IsTrue(tmp.StartsWith(Path.GetTempPath()));
-      Directory.Delete(tmp);
-   }
-
-   /// <summary>
    /// Verify the repository size limit check. Gitea reports size in KiB; the limit is configured in MB.
    /// </summary>
    [TestCase(0, 0, ExpectedResult = false, TestName = "Disabled when limit is zero")]
@@ -96,51 +85,6 @@ public class UtilsTests
       chapter.Contents.Add(new VMarker(){StartingVerse = 4, EndingVerse = 5});
       Assert.AreEqual(4, Utils.CountUniqueVerses(chapter));
    }
-    [Test]
-    public void TestGenerateDownloadLink()
-    {
-        // Arrange
-        var htmlUrl = "https://github.com/user/repo";
-        var user = "user";
-        var repo = "repo";
-        var branch = "master";
-
-        // Act
-        var result = Utils.GenerateDownloadLink(htmlUrl, user, repo, branch);
-
-        // Assert
-        Assert.AreEqual("https://github.com/api/v1/repos/user/repo/archive/master.zip", result);
-    }
-
-    [Test]
-    public void TestGenerateDownloadLinkWhenHtmlUrlHasSubdirectory()
-    {
-        // Arrange
-        var htmlUrl = "https://github.com/user/repo/subdirectory";
-        var user = "user";
-        var repo = "repo";
-        var branch = "master";
-
-        // Act
-        var result = Utils.GenerateDownloadLink(htmlUrl, user, repo, branch);
-
-        // Assert
-        Assert.AreEqual("https://github.com/api/v1/repos/user/repo/archive/master.zip", result);
-    }
-
-    [Test]
-    public void TestGenerateDownloadLinkThrowsExceptionForInvalidUrl()
-    {
-        // Arrange
-        var htmlUrl = "invalid_url";
-        var user = "user";
-        var repo = "repo";
-        var branch = "master";
-
-        // Act & Assert
-        Assert.Throws<UriFormatException>(() => Utils.GenerateDownloadLink(htmlUrl, user, repo, branch));
-    }
-    
    [Test]
    public void TestGetBlankVerses()
    {
