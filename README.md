@@ -37,6 +37,22 @@ Each message type contains specific payload data serialized as JSON:
 - Action: Action that triggered the webhook
 - DefaultBranch: Default branch of the repository
 - LatestCommit: Information about the latest commit
+- RepoSizeInKB: Repository size in kibibytes, as reported by Gitea
+
+#### Private repositories
+The `Webhook` function doesn't put events for private repositories on the `WACSEvent` topic, so no subscriber
+(including the `WebhookDispatcher` that forwards to registered external webhooks) ever sees them. It answers Gitea with
+200 OK and "Private repository, skipping" so the hook isn't marked as failing. Repository deletes (`repository`:`deleted`)
+are the one exception: they still go through so anything recorded while the repo was public, such as verse counts, gets
+cleaned up. Because the filtering happens here, the workers (rendering, repository analysis, verse counting) don't check
+for private repositories themselves. The flag comes from the `repository.private` field of the Gitea webhook payload.
+
+The catalog has its own Gitea webhook, so it does its own check: it ignores pushes and creates for private repositories,
+and deletes still go through so entries get cleaned up.
+
+The on-demand `RenderDoc` endpoint also refuses private repositories, checking the `private` field of the Gitea repository
+API. It answers with the same 404 as a missing or empty repository so the anonymous endpoint doesn't reveal which private
+repos exist, and `CheckRepoExists` returns `false` for them.
 
 #### RenderingResultMessage (RepoRendered topic)
 - Successful: Whether rendering was successful
@@ -303,7 +319,7 @@ time per instance, set in `ScriptureRenderingPipelineWorker/host.json` (currentl
 render holds a whole repository archive and its rendered output in memory, so raise this with
 care. The worker uses Service Bus extension 5.x, which reads the setting directly under
 `extensions.serviceBus`; the older `messageHandlerOptions` wrapper is silently ignored and
-leaves the default of 16 in place. It can be overridden per environment with the
+leaves the default of 16 in place. It can be overridden per environment with the
 `AzureFunctionsJobHost__extensions__serviceBus__maxConcurrentCalls` app setting.
 
 ##### BTTWriterCatalog

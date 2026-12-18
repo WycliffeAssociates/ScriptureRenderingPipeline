@@ -1,5 +1,7 @@
+using System.Text.Json;
 using NUnit.Framework;
 using PipelineCommon.Models.BusMessages;
+using PipelineCommon.Models.Webhook;
 
 namespace SRPTests;
 
@@ -55,5 +57,30 @@ public class ModelTests
         Assert.AreEqual(user, analysisResult.User);
         Assert.AreEqual(repo, analysisResult.Repo);
         Assert.AreEqual(repoId, analysisResult.RepoId);
+    }
+
+    [TestCase("{\"private\": true}", true)]
+    [TestCase("{\"private\": false}", false)]
+    [TestCase("{}", false)]
+    public void TestRepositoryPrivateDeserializesFromGiteaPayload(string json, bool expected)
+    {
+        var repository = JsonSerializer.Deserialize<Repository>(json);
+        Assert.AreEqual(expected, repository.Private);
+    }
+
+    [TestCase(false, "push", null, true)]
+    [TestCase(false, "repository", "created", true)]
+    [TestCase(false, "repository", "deleted", true)]
+    [TestCase(true, "push", null, false)]
+    [TestCase(true, "repository", "created", false)]
+    [TestCase(true, "repository", "deleted", true)]
+    public void TestWebhookOnlyForwardsDeletesForPrivateRepos(bool isPrivate, string eventType, string action, bool expected)
+    {
+        var webhookEvent = new WebhookEvent
+        {
+            action = action,
+            repository = new Repository { Private = isPrivate }
+        };
+        Assert.AreEqual(expected, ScriptureRenderingPipeline.Webhook.ShouldForward(eventType, webhookEvent));
     }
 }

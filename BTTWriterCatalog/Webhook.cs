@@ -201,6 +201,13 @@ namespace BTTWriterCatalog
                 return new OkObjectResult("Unhandled event");
             }
 
+            // Keep private repos out of the public catalog, but still let deletes through so they get cleaned up
+            if (webhookEvent.repository.Private && catalogAction != CatalogAction.Delete)
+            {
+                _log.LogInformation("Skipping private repository {Repository}", webhookEvent.repository.Name);
+                return new OkObjectResult("Private repository, skipping");
+            }
+
             _log.LogInformation("Starting processing for {Repository}", webhookEvent.repository.Name);
 
             try
